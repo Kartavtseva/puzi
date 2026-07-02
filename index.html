@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>bblpict</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Comic Sans MS', 'Comic Sans', cursive;
+      background: #0b0b1a;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        /* более прозрачный градиент, чтобы фон был виден лучше */
+        linear-gradient(145deg, rgba(8, 10, 35, 0.15) 0%, rgba(20, 8, 45, 0.25) 100%),
+        url('https://i.postimg.cc/Vv7MH2rF/fon.png') center / cover no-repeat;
+    }
+
+    /* Звёздный слой */
+    #stars {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: white;
+      animation: twinkle var(--duration, 3s) ease-in-out infinite alternate;
+      box-shadow: 0 0 6px 2px rgba(255, 215, 150, 0.6);
+    }
+
+    @keyframes twinkle {
+      0% {
+        opacity: 0.25;
+        transform: scale(0.85);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1.15);
+      }
+    }
+
+    #field,
+    #overlay,
+    #startScreen,
+    #finishScreen {
+      position: absolute;
+      inset: 0;
+    }
+
+    #field {
+      overflow: hidden;
+      z-index: 5;
+    }
+
+    #overlay {
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    #handCursor {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      margin-left: -20px;
+      margin-top: -20px;
+      border-radius: 50%;
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.08s linear, transform 0.08s linear, box-shadow 0.08s linear, background 0.08s linear;
+      border: 2px solid rgba(255, 215, 150, 0.9);
+      background: radial-gradient(circle at 35% 35%, rgba(255, 235, 200, 0.95), rgba(255, 180, 80, 0.7) 42%, rgba(200, 120, 50, 0.24) 72%, rgba(255, 255, 255, 0) 74%);
+      box-shadow: 0 0 30px rgba(255, 200, 100, 0.7), 0 0 60px rgba(255, 160, 50, 0.3);
+    }
+
+    #handCursor.active {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #hud {
+      position: absolute;
+      right: 14px;
+      top: 14px;
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    .pill,
+    .btn {
+      border: none;
+      border-radius: 30px;
+      color: #fff7e0;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      font-family: 'Comic Sans MS', 'Comic Sans', cursive;
+    }
+
+    .pill {
+      padding: 10px 16px;
+      font-size: 14px;
+      background: rgba(20, 10, 50, 0.7);
+      border: 1px solid rgba(255, 215, 150, 0.3);
+      color: #ffeac2;
+      text-shadow: 0 0 10px rgba(255, 200, 100, 0.3);
+    }
+
+    .btn {
+      padding: 12px 22px;
+      font-size: 17px;
+      background: rgba(255, 190, 70, 0.85);
+      color: #1a0e2a;
+      cursor: pointer;
+      border: 1px solid rgba(255, 220, 150, 0.5);
+      box-shadow: 0 0 20px rgba(255, 180, 80, 0.3);
+      transition: transform 0.1s, box-shadow 0.2s;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+      box-shadow: 0 0 30px rgba(255, 200, 100, 0.6);
+    }
+
+    #startScreen,
+    #finishScreen {
+      z-index: 70;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 6, 25, 0.4);
+      backdrop-filter: blur(8px);
+      padding: 18px;
+    }
+
+    #finishScreen {
+      display: none;
+    }
+
+    .card {
+      width: min(92vw, 640px);
+      border-radius: 40px;
+      padding: 28px 24px;
+      background: rgba(15, 10, 40, 0.65);
+      border: 1px solid rgba(255, 215, 150, 0.3);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 60px rgba(255, 180, 80, 0.1);
+      color: #fff7e0;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .card h1,
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: clamp(28px, 5vw, 42px);
+      font-family: 'Comic Sans MS', 'Comic Sans', cursive;
+      text-shadow: 0 0 20px rgba(255, 200, 100, 0.3);
+      color: #ffeac2;
+    }
+
+    .actions {
+      margin-top: 18px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .bubble {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      overflow: visible;
+      will-change: transform, left, top, width, height, opacity;
+      transition: width 0.62s cubic-bezier(.2, .8, .2, 1), height 0.62s cubic-bezier(.2, .8, .2, 1), opacity 0.3s ease, filter 0.3s ease;
+      filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.3)) drop-shadow(0 0 18px rgba(255, 180, 80, 0.15));
+    }
+
+    .bubble-shell {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 28% 24%, rgba(255, 235, 200, 0.45) 0%, rgba(255, 200, 150, 0.15) 16%, rgba(255, 180, 120, 0.05) 33%, rgba(255, 200, 150, 0.10) 58%, rgba(255, 220, 180, 0.18) 85%, rgba(255, 235, 200, 0.25) 100%),
+        radial-gradient(circle at 72% 76%, rgba(200, 180, 255, 0.15), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.02) 68%, rgba(255, 220, 200, 0.12) 100%),
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02) 58%, rgba(255, 220, 200, 0.10) 100%);
+      border: 1.8px solid rgba(255, 215, 150, 0.6);
+      box-shadow: inset -18px -22px 30px rgba(255, 255, 255, 0.05), inset 8px 10px 16px rgba(255, 200, 150, 0.2), inset 18px 22px 28px rgba(255, 255, 255, 0.02);
+    }
+
+    .bubble-shell::before {
+      content: "";
+      position: absolute;
+      left: 15%;
+      top: 13%;
+      width: 26%;
+      height: 20%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 245, 220, 0.95) 0%, rgba(255, 215, 150, 0.5) 42%, rgba(255, 255, 255, 0.02) 100%);
+      transform: rotate(-16deg);
+      filter: blur(1px);
+      opacity: 0.8;
+    }
+
+    .bubble-shell::after {
+      content: "";
+      position: absolute;
+      right: 19%;
+      bottom: 18%;
+      width: 18%;
+      height: 14%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 220, 180, 0.35) 0%, rgba(255, 255, 255, 0.05) 72%, rgba(255, 255, 255, 0) 100%);
+      filter: blur(2px);
+      opacity: 0.7;
+    }
+
+    .bubble.open {
+      z-index: 30;
+      filter: drop-shadow(0 22px 46px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 40px rgba(255, 180, 80, 0.3));
+    }
+
+    .bubble.open .bubble-shell {
+      border-color: rgba(255, 215, 150, 0.9);
+      box-shadow: inset -24px -26px 34px rgba(255, 255, 255, 0.08), inset 12px 12px 18px rgba(255, 200, 150, 0.25), inset 22px 26px 34px rgba(255, 255, 255, 0.04);
+    }
+
+    .bubble.hovered {
+      filter: drop-shadow(0 0 30px rgba(255, 215, 150, 0.6)) drop-shadow(0 14px 26px rgba(0, 0, 0, 0.3));
+    }
+
+    .bubble.hidden {
+      opacity: 0;
+      transform: scale(0.14);
+      pointer-events: none;
+    }
+
+    .bubble.popping .bubble-shell {
+      animation: popShell 0.36s ease forwards;
+    }
+
+    .bubble.popping .content {
+      animation: popContent 0.24s ease forwards;
+    }
+
+    .content {
+      position: absolute;
+      inset: 12%;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.82);
+      transition: opacity 0.24s ease, transform 0.28s ease;
+      pointer-events: none;
+    }
+
+    .bubble.open .content {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .content img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 14px;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.2));
+    }
+
+    .text-card {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #1a0e2a;
+      background: rgba(255, 245, 220, 0.85);
+      border-radius: 50%;
+      padding: 14%;
+      font-weight: 700;
+      line-height: 1.15;
+      font-size: clamp(15px, 2.3vw, 30px);
+      box-shadow: inset 0 0 20px rgba(255, 215, 150, 0.3);
+      font-family: 'Comic Sans MS', 'Comic Sans', cursive;
+    }
+
+    .spark {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 245, 200, 0.95), rgba(255, 200, 100, 0.5) 55%, rgba(255, 255, 255, 0) 72%);
+      z-index: 35;
+      animation: sparkFly 0.55s ease-out forwards;
+      box-shadow: 0 0 16px 4px rgba(255, 180, 80, 0.6);
+    }
+
+    @keyframes sparkFly {
+      0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--dx), var(--dy)) scale(0.2);
+        opacity: 0;
+      }
+    }
+
+    @keyframes popShell {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      40% {
+        transform: scale(1.08);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1.28);
+        opacity: 0;
+      }
+    }
+
+    @keyframes popContent {
+      0% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(0.6);
+        opacity: 0;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .btn,
+      .pill {
+        font-size: 13px;
+        padding: 9px 14px;
+      }
+
+      #handCursor {
+        width: 34px;
+        height: 34px;
+        margin-left: -17px;
+        margin-top: -17px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      #hud {
+        right: 8px;
+        top: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="stars"></div>
+    <div id="field"></div>
+    <div id="overlay">
+      <div id="handCursor"></div>
+    </div>
+    <div id="hud">
+      <div class="pill" id="counter"></div>
+    </div>
+    <div id="startScreen">
+      <div class="card">
+        <h1>🌌 Animals</h1>
+        <div class="actions">
+          <button class="btn" id="startGameBtn">✨ Start</button>
+        </div>
+      </div>
+    </div>
+    <div id="finishScreen">
+      <div class="card">
+        <h2 id="finishPraise">🌟 Well done!</h2>
+        <div class="actions">
+          <button class="btn" id="playAgainBtn">🔄 Play again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─── ЗВЁЗДЫ ───────────────────────────────────────────────
+    (function createStars() {
+      const container = document.getElementById('stars');
+      const count = 120;
+      for (let i = 0; i < count; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        const size = 1.5 + Math.random() * 3.5;
+        const x = Math.random() * 100;
+        const y = Math.random() * 100;
+        const duration = 2 + Math.random() * 4;
+        const delay = Math.random() * 6;
+        star.style.width = size + 'px';
+        star.style.height = size + 'px';
+        star.style.left = x + '%';
+        star.style.top = y + '%';
+        star.style.setProperty('--duration', duration + 's');
+        star.style.animationDelay = delay + 's';
+        container.appendChild(star);
+      }
+    })();
+
+    // ─── ОСНОВНОЙ КОД ────────────────────────────────────────
+    const imageUrls = [
+      "https://i.postimg.cc/7Y8fqHDJ/1.png",
+      "https://i.postimg.cc/DzZzxmQp/2.png",
+      "https://i.postimg.cc/3wRwtWjs/3.png",
+      "https://i.postimg.cc/FKBH8mD1/4.png",
+      "https://i.postimg.cc/LXg8M7bt/5.png",
+      "https://i.postimg.cc/8c8PkH20/6.png",
+      "https://i.postimg.cc/Gtpz2Fvq/10.png",
+      "https://i.postimg.cc/4NdFNg1v/7.png",
+      "https://i.postimg.cc/2540X8zT/8.png",
+      "https://i.postimg.cc/Gmn7PyCz/puzyri-(1).png"
+    ];
+
+    const praises = ["Great!", "Super!", "Well done!", "You are a star!", "Amazing!"];
+    const finishPraises = ["Great!", "Good job!", "Well done!", "Amazing!", "Super!"];
+
+    const app = document.getElementById("app");
+    const field = document.getElementById("field");
+    const handCursor = document.getElementById("handCursor");
+    const counter = document.getElementById("counter");
+    const startGameBtn = document.getElementById("startGameBtn");
+    const startScreen = document.getElementById("startScreen");
+    const finishScreen = document.getElementById("finishScreen");
+    const finishPraise = document.getElementById("finishPraise");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    let bubbles = [];
+    let activeBubble = null;
+    let animationId = null;
+    let gameStarted = false;
+    let cursorX = innerWidth * 0.5;
+    let cursorY = innerHeight * 0.5;
+    let lastActionTime = 0;
+    let audioCtx = null;
+    let hoverStartTime = 0;
+    let hoverBubbleId = null;
+    let lastFrameTime = performance.now();
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const random = (min, max) => Math.random() * (max - min) + min;
+    const dist = (x1, y1, x2, y2) => Math.hypot(x1 - x2, y1 - y2);
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getItems() {
+      return shuffle([
+        ...imageUrls.map(value => ({ type: "image", value })),
+        ...praises.map(value => ({ type: "text", value }))
+      ]);
+    }
+
+    function getBubbleSize() {
+      const count = imageUrls.length + praises.length;
+      const minSide = Math.min(innerWidth, innerHeight);
+      if (count <= 10) return minSide < 480 ? [90, 130] : minSide < 900 ? [105, 150] : [118, 170];
+      if (count <= 18) return minSide < 480 ? [78, 118] : minSide < 900 ? [92, 138] : [108, 160];
+      return minSide < 480 ? [66, 102] : minSide < 900 ? [78, 118] : [90, 136];
+    }
+
+    function randomSafePosition(size) {
+      const margin = 60;
+      return {
+        x: random(0, Math.max(0, innerWidth - size)),
+        y: random(margin, Math.max(margin, innerHeight - size))
+      };
+    }
+
+    function makeBubbleEl(item) {
+      const el = document.createElement("div");
+      el.className = "bubble";
+      const shell = document.createElement("div");
+      shell.className = "bubble-shell";
+      const content = document.createElement("div");
+      content.className = "content";
+      if (item.type === "image") {
+        const img = document.createElement("img");
+        img.src = item.value;
+        img.alt = "";
+        content.appendChild(img);
+      } else {
+        const t = document.createElement("div");
+        t.className = "text-card";
+        t.textContent = item.value;
+        content.appendChild(t);
+      }
+      el.append(shell, content);
+      field.appendChild(el);
+      return { el, content };
+    }
+
+    function applyBubble(b) {
+      b.el.style.width = `${b.size}px`;
+      b.el.style.height = `${b.size}px`;
+      b.el.style.left = `${b.x}px`;
+      b.el.style.top = `${b.y}px`;
+    }
+
+    function buildBubble(item, id) {
+      const [minSize, maxSize] = getBubbleSize();
+      const size = random(minSize, maxSize);
+      const pos = randomSafePosition(size);
+      const angle = random(0, Math.PI * 2);
+      const speed = random(72, 122);
+      const { el, content } = makeBubbleEl(item);
+
+      const b = {
+        id,
+        el,
+        content,
+        x: pos.x,
+        y: pos.y,
+        size,
+        baseSize: size,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        wobbleA: random(0, Math.PI * 2),
+        wobbleB: random(0, Math.PI * 2),
+        wobbleSpeedA: random(0.8, 1.5),
+        wobbleSpeedB: random(0.7, 1.4),
+        wobbleAmpX: random(2.2, 5.5),
+        wobbleAmpY: random(2.2, 5.5),
+        pulse: random(0, Math.PI * 2),
+        pulseSpeed: random(1.1, 1.8),
+        open: false,
+        removed: false
+      };
+
+      applyBubble(b);
+
+      el.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        cursorX = e.clientX;
+        cursorY = e.clientY;
+        onBubbleAction(b);
+      });
+
+      return b;
+    }
+
+    function separateBubbles() {
+      for (let k = 0; k < 160; k++) {
+        for (let i = 0; i < bubbles.length; i++) {
+          for (let j = i + 1; j < bubbles.length; j++) {
+            const a = bubbles[i],
+              b = bubbles[j];
+            const ax = a.x + a.size / 2,
+              ay = a.y + a.size / 2;
+            const bx = b.x + b.size / 2,
+              by = b.y + b.size / 2;
+            const dx = bx - ax,
+              dy = by - ay;
+            const d = Math.hypot(dx, dy) || 0.001;
+            const minD = (a.size + b.size) * 0.54;
+            if (d < minD) {
+              const push = (minD - d) * 0.5;
+              const nx = dx / d,
+                ny = dy / d;
+              a.x -= nx * push;
+              a.y -= ny * push;
+              b.x += nx * push;
+              b.y += ny * push;
+            }
+          }
+        }
+        for (const b of bubbles) {
+          b.x = clamp(b.x, 0, Math.max(0, innerWidth - b.size));
+          b.y = clamp(b.y, 60, Math.max(60, innerHeight - b.size));
+        }
+      }
+      bubbles.forEach(applyBubble);
+    }
+
+    function updateCounter() {
+      const left = bubbles.filter(b => !b.removed).length;
+      counter.textContent = `✨ ${left}`;
+      if (!left) {
+        finishPraise.textContent = finishPraises[Math.floor(Math.random() * finishPraises.length)];
+        finishScreen.style.display = "flex";
+      }
+    }
+
+    function createBubbles() {
+      field.innerHTML = "";
+      bubbles = getItems().map((item, i) => buildBubble(item, i));
+      activeBubble = null;
+      hoverStartTime = 0;
+      hoverBubbleId = null;
+      separateBubbles();
+      updateCounter();
+      finishScreen.style.display = "none";
+    }
+
+    function openBubble(b) {
+      activeBubble = b;
+      b.open = true;
+      b.el.classList.add("open");
+      b.size = clamp(Math.min(innerWidth, innerHeight) * 0.4, 190, 370);
+      b.x = (innerWidth - b.size) / 2;
+      b.y = (innerHeight - b.size) / 2;
+      applyBubble(b);
+      hoverStartTime = 0;
+      hoverBubbleId = null;
+      playOpenSound();
+    }
+
+    function sparks(x, y, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const s = document.createElement("div");
+        s.className = "spark";
+        const a = random(0, Math.PI * 2);
+        const d = random(20, 75);
+        s.style.left = `${x}px`;
+        s.style.top = `${y}px`;
+        s.style.setProperty("--dx", `${Math.cos(a) * d}px`);
+        s.style.setProperty("--dy", `${Math.sin(a) * d}px`);
+        field.appendChild(s);
+        setTimeout(() => s.remove(), 560);
+      }
+    }
+
+    function popBubble(b) {
+      b.removed = true;
+      b.open = false;
+      b.el.classList.add("popping");
+      b.el.classList.remove("open");
+      const cx = b.x + b.size / 2,
+        cy = b.y + b.size / 2;
+      sparks(cx, cy);
+      playPopSound();
+      activeBubble = null;
+      hoverStartTime = 0;
+      hoverBubbleId = null;
+      setTimeout(() => b.el.classList.add("hidden"), 100);
+      setTimeout(() => {
+        b.el.remove();
+        updateCounter();
+      }, 420);
+    }
+
+    function onBubbleAction(b) {
+      if (b.removed) return;
+      if (activeBubble && activeBubble !== b) return;
+      if (!b.open) openBubble(b);
+      else popBubble(b);
+    }
+
+    function physics(dt) {
+      const t = Math.min(dt, 0.033);
+      const f = t * 60;
+
+      for (const b of bubbles) {
+        if (b.removed || b.open || (activeBubble && activeBubble !== b)) continue;
+        b.wobbleA += b.wobbleSpeedA * t;
+        b.wobbleB += b.wobbleSpeedB * t;
+        b.pulse += b.pulseSpeed * t;
+        b.vx += Math.cos(b.wobbleA) * b.wobbleAmpX * f;
+        b.vy += Math.sin(b.wobbleB) * b.wobbleAmpY * f;
+        b.vx = clamp(b.vx, -130, 130);
+        b.vy = clamp(b.vy, -130, 130);
+      }
+
+      for (let i = 0; i < bubbles.length; i++) {
+        const a = bubbles[i];
+        if (a.removed || a.open || (activeBubble && activeBubble !== a)) continue;
+        for (let j = i + 1; j < bubbles.length; j++) {
+          const b = bubbles[j];
+          if (b.removed || b.open || (activeBubble && activeBubble !== b)) continue;
+          const ax = a.x + a.size / 2,
+            ay = a.y + a.size / 2;
+          const bx = b.x + b.size / 2,
+            by = b.y + b.size / 2;
+          let dx = bx - ax,
+            dy = by - ay;
+          let d = Math.hypot(dx, dy) || 0.001;
+          const minD = (a.size + b.size) * 0.54;
+          if (d < minD) {
+            const overlap = minD - d;
+            const nx = dx / d,
+              ny = dy / d;
+            const push = overlap * 8;
+            a.vx -= nx * push * t;
+            a.vy -= ny * push * t;
+            b.vx += nx * push * t;
+            b.vy += ny * push * t;
+            const sep = overlap * 0.22;
+            a.x -= nx * sep;
+            a.y -= ny * sep;
+            b.x += nx * sep;
+            b.y += ny * sep;
+          }
+        }
+      }
+
+      for (const b of bubbles) {
+        if (b.removed || b.open || (activeBubble && activeBubble !== b)) continue;
+
+        b.x += b.vx * t;
+        b.y += b.vy * t;
+
+        if (b.x <= 0) { b.x = 0;
+          b.vx = Math.abs(b.vx) * 0.985; }
+        if (b.x + b.size >= innerWidth) { b.x = innerWidth - b.size;
+          b.vx = -Math.abs(b.vx) * 0.985; }
+        if (b.y <= 60) { b.y = 60;
+          b.vy = Math.abs(b.vy) * 0.985; }
+        if (b.y + b.size >= innerHeight) { b.y = innerHeight - b.size;
+          b.vy = -Math.abs(b.vy) * 0.985; }
+
+        b.vx *= Math.pow(0.9994, f);
+        b.vy *= Math.pow(0.9994, f);
+
+        b.el.style.left = `${b.x}px`;
+        b.el.style.top = `${b.y}px`;
+        b.el.style.transform = `translateZ(0) scale(${1 + Math.sin(b.pulse) * 0.02})`;
+      }
+    }
+
+    function clearHovered() {
+      bubbles.forEach(b => b.el.classList.remove("hovered"));
+    }
+
+    function findTouchedBubble() {
+      if (activeBubble && !activeBubble.removed) {
+        const cx = activeBubble.x + activeBubble.size / 2;
+        const cy = activeBubble.y + activeBubble.size / 2;
+        return dist(cursorX, cursorY, cx, cy) <= activeBubble.size * 0.52 ? activeBubble : null;
+      }
+
+      let best = null,
+        bestScore = Infinity;
+      for (const b of bubbles) {
+        if (b.removed) continue;
+        const cx = b.x + b.size / 2,
+          cy = b.y + b.size / 2;
+        const d = dist(cursorX, cursorY, cx, cy);
+        const r = b.size * 0.56;
+        if (d <= r) {
+          const s = d / r;
+          if (s < bestScore) {
+            best = b;
+            bestScore = s;
+          }
+        }
+      }
+      if (best) return best;
+
+      let near = null,
+        nearD = Infinity;
+      for (const b of bubbles) {
+        if (b.removed) continue;
+        const d = dist(cursorX, cursorY, b.x + b.size / 2, b.y + b.size / 2);
+        if (d < nearD) {
+          near = b;
+          nearD = d;
+        }
+      }
+      return near && nearD <= near.size * 0.72 ? near : null;
+    }
+
+    function markHovered() {
+      clearHovered();
+      const hovered = findTouchedBubble();
+      if (hovered && !hovered.removed) hovered.el.classList.add("hovered");
+      if (!hovered) {
+        hoverStartTime = 0;
+        hoverBubbleId = null;
+      } else if (hoverBubbleId !== hovered.id) {
+        hoverBubbleId = hovered.id;
+        hoverStartTime = performance.now();
+      }
+    }
+
+    function tryActionAtCursor() {
+      const now = Date.now();
+      if (now - lastActionTime < 280) return false;
+      const target = findTouchedBubble();
+      if (!target) return false;
+      lastActionTime = now;
+      onBubbleAction(target);
+      return true;
+    }
+
+    function updateCursor(x, y) {
+      handCursor.style.left = `${x}px`;
+      handCursor.style.top = `${y}px`;
+      handCursor.classList.add("active");
+    }
+
+    function setPointerMode() {
+      updateCursor(cursorX, cursorY);
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function playTone(freq, duration, type, gainValue, sweepTo) {
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (sweepTo) osc.frequency.exponentialRampToValueAtTime(sweepTo, audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(gainValue, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playOpenSound() {
+      playTone(520, 0.14, "sine", 0.04, 760);
+      setTimeout(() => playTone(760, 0.13, "sine", 0.03, 980), 40);
+    }
+
+    function playPopSound() {
+      ensureAudio();
+      const size = audioCtx.sampleRate * 0.18;
+      const buffer = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < size; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / size, 2.4);
+      const noise = audioCtx.createBufferSource();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+      noise.buffer = buffer;
+      filter.type = "bandpass";
+      filter.frequency.value = 900;
+      filter.Q.value = 0.8;
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.18);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start();
+      playTone(220, 0.08, "triangle", 0.03, 120);
+    }
+
+    function animate(now) {
+      const dt = (now - lastFrameTime) / 1000;
+      lastFrameTime = now;
+      physics(dt);
+      markHovered();
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function resetGame() {
+      if (animationId) cancelAnimationFrame(animationId);
+      createBubbles();
+      lastFrameTime = performance.now();
+      animate(lastFrameTime);
+      lastActionTime = 0;
+      finishScreen.style.display = "none";
+      clearHovered();
+    }
+
+    function resizeHandler() {
+      for (const b of bubbles) {
+        if (b.removed) continue;
+        if (b.open) {
+          b.size = clamp(Math.min(innerWidth, innerHeight) * 0.4, 190, 370);
+          b.x = (innerWidth - b.size) / 2;
+          b.y = (innerHeight - b.size) / 2;
+        } else {
+          const [minSize, maxSize] = getBubbleSize();
+          b.baseSize = clamp(b.baseSize, minSize, maxSize);
+          b.size = b.baseSize;
+          b.x = clamp(b.x, 0, Math.max(0, innerWidth - b.size));
+          b.y = clamp(b.y, 60, Math.max(60, innerHeight - b.size));
+        }
+        applyBubble(b);
+      }
+    }
+
+    function pointerMove(x, y) {
+      cursorX = x;
+      cursorY = y;
+      setPointerMode();
+    }
+
+    function pointerActivate(x, y) {
+      cursorX = x;
+      cursorY = y;
+      setPointerMode();
+      tryActionAtCursor();
+    }
+
+    function startGame() {
+      ensureAudio();
+      startScreen.style.display = "none";
+      gameStarted = true;
+      setPointerMode();
+    }
+
+    app.addEventListener("pointermove", e => gameStarted && pointerMove(e.clientX, e.clientY));
+    app.addEventListener("pointerdown", e => gameStarted && pointerActivate(e.clientX, e.clientY));
+    app.addEventListener("touchstart", e => {
+      if (!gameStarted) return;
+      const t = e.touches[0];
+      if (t) pointerActivate(t.clientX, t.clientY);
+    }, { passive: true });
+    app.addEventListener("touchmove", e => {
+      if (!gameStarted) return;
+      const t = e.touches[0];
+      if (t) pointerMove(t.clientX, t.clientY);
+    }, { passive: true });
+
+    startGameBtn.addEventListener("click", startGame);
+    playAgainBtn.addEventListener("click", resetGame);
+    addEventListener("resize", resizeHandler);
+
+    resetGame();
+    handCursor.style.left = `${cursorX}px`;
+    handCursor.style.top = `${cursorY}px`;
+  </script>
+</body>
+</html>
